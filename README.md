@@ -99,7 +99,7 @@ On a tool page the sidebar groups all tools by category (`pdf`, `pptx`, `html`, 
 
 Top right: **User Guide** opens this document, **Light / Dark** switches the theme and remembers it in `localStorage`.
 
-Results of Merge PDF, Split PDF, PDF to Markdown, PPTX to Markdown, and MD to HTML open in a new tab. Click **Download** instead to save the result directly to your downloads folder. Merge MD, Split MD and HTML to MD download a file. **Clear** resets a form.
+Results of Merge PDF, Split PDF, PDF to Markdown, PPTX to Markdown, PPTX to HTML, and MD to HTML open in a new tab. Click **Download** instead to save the result directly to your downloads folder. Merge MD, Split MD and HTML to MD download a file. **Clear** resets a form.
 
 ### Merge PDF
 
@@ -131,6 +131,15 @@ Only text PDFs work. Scanned PDFs without OCR return empty text.
 3. Click **Convert**. The Markdown text opens in a new tab.
 
 Each slide starts with its title as `# title`, or `# Slide 3` when it has none, so Split MD can cut the result into one file per slide. Lists, tables, links, bold and italic text, chart data and SmartArt text are kept. Hidden slides are included. Images are not exported, only their alt text. Old `.ppt` and password-protected files are not supported.
+
+### PPTX to HTML
+
+1. Optionally enter a title. The file name is used when it is empty.
+2. Pick one `.pptx` file.
+3. Untick **Include speaker notes** to leave the notes out.
+4. Click **Convert**. One HTML page opens in a new tab, with a section and a navigation link for each slide.
+
+Images are embedded in the page, so the HTML file works on its own. The page shows the slide content, not the original design: colors, positions, backgrounds and animations are not kept. EMF, WMF and TIFF images are replaced by their alt text. The other rules of PPTX to Markdown apply here too.
 
 ### MD to HTML
 

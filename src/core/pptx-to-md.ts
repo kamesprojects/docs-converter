@@ -5,6 +5,22 @@ export interface PptxToMarkdownOptions {
   includeNotes?: boolean;
 }
 
+export interface PptxReadOptions extends PptxToMarkdownOptions {
+  /** Collect images and reference them as `![alt](pptx-image-N)`. Defaults to alt text only. */
+  includeImages?: boolean;
+}
+
+export interface PptxSlide {
+  title: string;
+  markdown: string;
+}
+
+export interface PptxContent {
+  slides: PptxSlide[];
+  /** Data URIs, the index matches N in `pptx-image-N`. */
+  images: string[];
+}
+
 interface Relationship {
   type: string;
   target: string;
@@ -22,6 +38,7 @@ interface SlideContext {
   slide: Part;
   layout: Part | null;
   master: Part | null;
+  images: ImageCollector | null;
 }
 
 type Bullet = 'ul' | 'ol' | 'none';
@@ -36,6 +53,17 @@ interface TextRun {
 // Placeholders that repeat on every slide and carry no content of their own
 const SKIPPED_PLACEHOLDERS = new Set(['sldNum', 'dt', 'ftr', 'hdr']);
 const TITLE_PLACEHOLDERS = new Set(['title', 'ctrTitle']);
+
+// Formats that browsers can display. EMF, WMF and TIFF are not among them.
+const IMAGE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+};
 
 // Elements are matched by local name, because transitional and strict OOXML use different namespaces.
 
@@ -107,6 +135,10 @@ class PptxPackage {
     return cached;
   }
 
+  async base64(path: string): Promise<string | null> {
+    return (await this.zip.file(path)?.async('base64')) ?? null;
+  }
+
   async related(part: Part | null, type: string): Promise<Part | null> {
     if (!part) return null;
     const rel = Array.from(part.rels.values()).find(
@@ -153,6 +185,26 @@ class PptxPackage {
       throw new Error(`The presentation is damaged (cannot read ${path}).`);
     }
     return doc.documentElement;
+  }
+}
+
+class ImageCollector {
+  readonly dataUris: string[] = [];
+  private readonly indexByPath = new Map<string, number>();
+
+  constructor(private readonly pkg: PptxPackage) {}
+
+  /** Returns the image reference, or null when the image is missing or not displayable. */
+  async add(path: string): Promise<string | null> {
+    let index = this.indexByPath.get(path);
+    if (index === undefined) {
+      const mime = IMAGE_TYPES[path.split('.').pop()?.toLowerCase() ?? ''];
+      const data = mime ? await this.pkg.base64(path) : null;
+      if (!data) return null;
+      index = this.dataUris.push(`data:${mime};base64,${data}`) - 1;
+      this.indexByPath.set(path, index);
+    }
+    return `pptx-image-${index}`;
   }
 }
 
@@ -492,6 +544,17 @@ async function graphicToMarkdown(frame: Element, ctx: SlideContext): Promise<str
   return [];
 }
 
+async function pictureToMarkdown(pic: Element, ctx: SlideContext): Promise<string> {
+  const descr = childOf(pic, 'nvPicPr', 'cNvPr')?.getAttribute('descr') ?? '';
+  const alt = escapeMarkdown(descr.replace(/\s+/g, ' ').trim());
+
+  const rel = ctx.slide.rels.get(relAttr(childOf(pic, 'blipFill', 'blip'), 'embed'));
+  const src = rel && !rel.external ? await ctx.images?.add(rel.target) : null;
+  if (src) return `![${alt.replace(/(?<!\\)[[\]]/g, '\\$&')}](${src})`;
+
+  return alt ? `[Image: ${alt}]` : '';
+}
+
 async function shapesToMarkdown(
   tree: Element | null,
   ctx: SlideContext,
@@ -515,12 +578,9 @@ async function shapesToMarkdown(
       case 'graphicFrame':
         blocks.push(...(await graphicToMarkdown(shape, ctx)));
         break;
-      case 'pic': {
-        const alt = childOf(shape, 'nvPicPr', 'cNvPr')?.getAttribute('descr') ?? '';
-        const text = escapeMarkdown(alt.replace(/\s+/g, ' ').trim());
-        if (text) blocks.push(`[Image: ${text}]`);
+      case 'pic':
+        blocks.push(await pictureToMarkdown(shape, ctx));
         break;
-      }
       case 'AlternateContent':
         blocks.push(
           ...(await shapesToMarkdown(
@@ -552,21 +612,23 @@ async function slideToMarkdown(
   pkg: PptxPackage,
   slide: Part,
   slideNumber: number,
-  includeNotes: boolean
-): Promise<string> {
+  includeNotes: boolean,
+  images: ImageCollector | null
+): Promise<PptxSlide> {
   const layout = await pkg.related(slide, 'slideLayout');
   const master = await pkg.related(layout, 'slideMaster');
-  const ctx: SlideContext = { pkg, slide, layout, master };
+  const ctx: SlideContext = { pkg, slide, layout, master, images };
 
   const titleShape = findPlaceholder(slide, (ph) =>
     TITLE_PLACEHOLDERS.has(ph.getAttribute('type') ?? '')
   );
-  const title = childrenOf(childOf(titleShape, 'txBody'), 'p')
-    .flatMap((p) => paragraphLines(p, slide, true))
-    .join(' ');
+  const heading =
+    childrenOf(childOf(titleShape, 'txBody'), 'p')
+      .flatMap((p) => paragraphLines(p, slide, true))
+      .join(' ') || `Slide ${slideNumber}`;
 
   const blocks = [
-    `# ${title || `Slide ${slideNumber}`}`,
+    `# ${heading}`,
     ...(await shapesToMarkdown(childOf(slide.root, 'cSld', 'spTree'), ctx, titleShape)),
   ];
 
@@ -576,19 +638,20 @@ async function slideToMarkdown(
     if (text) blocks.push(text);
   }
 
-  return blocks.join('\n\n');
+  return {
+    // Undo the Markdown escaping to get the plain title
+    title: heading.replace(/\\([^\p{L}\p{N}\s])/gu, '$1'),
+    markdown: blocks.join('\n\n'),
+  };
 }
 
-/**
- * Converts a .pptx presentation to Markdown. Each slide starts with a top-level `# title`,
- * so the result can be passed to Split MD to get one file per slide.
- */
-export async function convertPptxToMarkdown(
+export async function readPptx(
   pptxBytes: Uint8Array,
-  options: PptxToMarkdownOptions = {}
-): Promise<string> {
-  const { includeNotes = true } = options;
+  options: PptxReadOptions = {}
+): Promise<PptxContent> {
+  const { includeNotes = true, includeImages = false } = options;
   const pkg = await PptxPackage.open(pptxBytes);
+  const images = includeImages ? new ImageCollector(pkg) : null;
 
   const packageRels = await pkg.part('_rels/.rels');
   const mainRel = childrenOf(packageRels?.root, 'Relationship').find((r) =>
@@ -601,17 +664,29 @@ export async function convertPptxToMarkdown(
     throw new Error('The file is not a valid .pptx presentation.');
   }
 
-  const slides: string[] = [];
+  const slides: PptxSlide[] = [];
   // File names do not reflect the slide order, sldIdLst does
   for (const sldId of childrenOf(childOf(presentation.root, 'sldIdLst'), 'sldId')) {
     const slide = await pkg.byRelId(presentation, relAttr(sldId, 'id'));
     if (slide) {
-      slides.push(await slideToMarkdown(pkg, slide, slides.length + 1, includeNotes));
+      slides.push(await slideToMarkdown(pkg, slide, slides.length + 1, includeNotes, images));
     }
   }
 
   if (slides.length === 0) {
     throw new Error('The presentation has no slides.');
   }
-  return slides.join('\n\n') + '\n';
+  return { slides, images: images?.dataUris ?? [] };
+}
+
+/**
+ * Converts a .pptx presentation to Markdown. Each slide starts with a top-level `# title`,
+ * so the result can be passed to Split MD to get one file per slide.
+ */
+export async function convertPptxToMarkdown(
+  pptxBytes: Uint8Array,
+  options: PptxToMarkdownOptions = {}
+): Promise<string> {
+  const { slides } = await readPptx(pptxBytes, { includeNotes: options.includeNotes });
+  return slides.map((s) => s.markdown).join('\n\n') + '\n';
 }

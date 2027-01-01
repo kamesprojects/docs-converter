@@ -6,6 +6,7 @@ import { renderMergePdfHtml, attachMergePdfHandlers } from './tools/merge-pdf';
 import { renderSplitPdfHtml, attachSplitPdfHandlers } from './tools/split-pdf';
 import { renderPdfToMdHtml, attachPdfToMdHandlers } from './tools/pdf-to-md';
 import { renderPptxToMdHtml, attachPptxToMdHandlers } from './tools/pptx-to-md';
+import { renderPptxToHtmlHtml, attachPptxToHtmlHandlers } from './tools/pptx-to-html';
 import { renderMdToHtmlHtml, attachMdToHtmlHandlers } from './tools/md-to-html';
 import { renderHtmlToMdHtml, attachHtmlToMdHandlers } from './tools/html-to-md';
 import { renderMergeMdHtml, attachMergeMdHandlers } from './tools/merge-md';
@@ -219,6 +220,9 @@ function renderToolView(container: HTMLElement, slug: string): void {
     case 'pptx-to-md':
       toolHtml = renderPptxToMdHtml();
       break;
+    case 'pptx-to-html':
+      toolHtml = renderPptxToHtmlHtml();
+      break;
     case 'md-to-html':
       toolHtml = renderMdToHtmlHtml();
       break;
@@ -267,6 +271,9 @@ function renderToolView(container: HTMLElement, slug: string): void {
         break;
       case 'pptx-to-md':
         attachPptxToMdHandlers(form);
+        break;
+      case 'pptx-to-html':
+        attachPptxToHtmlHandlers(form);
         break;
       case 'md-to-html':
         attachMdToHtmlHandlers(form);
