@@ -16,7 +16,7 @@ Pure client-side static web application for PDF and document conversion. All pro
 - **Tailwind CSS**: Utility-first styles bundled offline
 - **pdf-lib**: In-memory PDF merging and splitting
 - **pdfjs-dist**: Client-side text extraction from PDFs
-- **JSZip**: In-memory ZIP archive generation
+- **JSZip**: In-memory ZIP archive generation and PPTX reading
 - **marked** + **DOMPurify**: Markdown to sanitized HTML
 - **Turndown**: HTML to Markdown conversion
 - **Vitest**: Unit testing framework
@@ -93,13 +93,13 @@ tests/       Vitest unit tests for core modules
 
 ## User guide
 
-The home page lists all tools. Filter them by `pdf`, `md` or `html`, then click a card to open a tool.
+The home page lists all tools. Filter them by `pdf`, `pptx`, `md` or `html`, then click a card to open a tool.
 
-On a tool page the sidebar groups all tools by category (`pdf`, `html`, `md`). Click a category name to collapse or expand it. A tool with several tags appears in each category. The search box filters the tools by name.
+On a tool page the sidebar groups all tools by category (`pdf`, `pptx`, `html`, `md`). Click a category name to collapse or expand it. A tool with several tags appears in each category. The search box filters the tools by name.
 
 Top right: **User Guide** opens this document, **Light / Dark** switches the theme and remembers it in `localStorage`.
 
-Results of Merge PDF, Split PDF, PDF to Markdown, and MD to HTML open in a new tab. Click **Download** instead to save the result directly to your downloads folder. Merge MD, Split MD and HTML to MD download a file. **Clear** resets a form.
+Results of Merge PDF, Split PDF, PDF to Markdown, PPTX to Markdown, and MD to HTML open in a new tab. Click **Download** instead to save the result directly to your downloads folder. Merge MD, Split MD and HTML to MD download a file. **Clear** resets a form.
 
 ### Merge PDF
 
@@ -123,6 +123,14 @@ An out-of-range value returns an error displayed in the UI.
 2. Click **Convert**. The Markdown text opens in a new tab.
 
 Only text PDFs work. Scanned PDFs without OCR return empty text.
+
+### PPTX to Markdown
+
+1. Pick one `.pptx` file.
+2. Untick **Include speaker notes** to leave the notes out.
+3. Click **Convert**. The Markdown text opens in a new tab.
+
+Each slide starts with its title as `# title`, or `# Slide 3` when it has none, so Split MD can cut the result into one file per slide. Lists, tables, links, bold and italic text, chart data and SmartArt text are kept. Hidden slides are included. Images are not exported, only their alt text. Old `.ppt` and password-protected files are not supported.
 
 ### MD to HTML
 

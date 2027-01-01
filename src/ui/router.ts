@@ -5,6 +5,7 @@ import guideMarkdown from '../assets/guide.md?raw';
 import { renderMergePdfHtml, attachMergePdfHandlers } from './tools/merge-pdf';
 import { renderSplitPdfHtml, attachSplitPdfHandlers } from './tools/split-pdf';
 import { renderPdfToMdHtml, attachPdfToMdHandlers } from './tools/pdf-to-md';
+import { renderPptxToMdHtml, attachPptxToMdHandlers } from './tools/pptx-to-md';
 import { renderMdToHtmlHtml, attachMdToHtmlHandlers } from './tools/md-to-html';
 import { renderHtmlToMdHtml, attachHtmlToMdHandlers } from './tools/html-to-md';
 import { renderMergeMdHtml, attachMergeMdHandlers } from './tools/merge-md';
@@ -45,7 +46,7 @@ export function navigateTo(url: string): void {
 }
 
 function renderSidebar(currentTool?: ToolDef): string {
-  const categories = ['pdf', 'html', 'md'];
+  const categories = ['pdf', 'pptx', 'html', 'md'];
 
   const categorySections = categories
     .map((cat) => {
@@ -111,7 +112,7 @@ function attachSidebarHandlers(aside: HTMLElement): void {
 }
 
 function renderHomeView(container: HTMLElement): void {
-  const tags = ['', 'pdf', 'md', 'html'];
+  const tags = ['', 'pdf', 'pptx', 'md', 'html'];
   const filterButtons = tags
     .map(
       (tag) => `
@@ -215,6 +216,9 @@ function renderToolView(container: HTMLElement, slug: string): void {
     case 'pdf-to-md':
       toolHtml = renderPdfToMdHtml();
       break;
+    case 'pptx-to-md':
+      toolHtml = renderPptxToMdHtml();
+      break;
     case 'md-to-html':
       toolHtml = renderMdToHtmlHtml();
       break;
@@ -260,6 +264,9 @@ function renderToolView(container: HTMLElement, slug: string): void {
         break;
       case 'pdf-to-md':
         attachPdfToMdHandlers(form);
+        break;
+      case 'pptx-to-md':
+        attachPptxToMdHandlers(form);
         break;
       case 'md-to-html':
         attachMdToHtmlHandlers(form);
